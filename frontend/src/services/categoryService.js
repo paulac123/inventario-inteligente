@@ -5,4 +5,9 @@ const getCategories = async (type) => {
     return response.data
 }
 
+export const createCategory = async (name, type) => {
+    const response = await api.post('/categories/', { name, type })
+    return response.data
+}
+
 export default getCategories

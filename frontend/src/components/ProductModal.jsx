@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { createProduct, updateProduct } from '../services/productService'
-import getCategories from '../services/categoryService'
+import getCategories, { createCategory } from '../services/categoryService'
+import { getClothingTypes, promptAndCreateClothingType, NEW_CLOTHING_TYPE_OPTION } from '../services/clothingTypeService'
 
 const ProductModal = ({ onClose, onSuccess, product }) => {
     const [name, setName] = useState(product?.name || '')
@@ -15,7 +16,9 @@ const ProductModal = ({ onClose, onSuccess, product }) => {
     const [qrCode, setQrCode] = useState(product?.qr_code || '')
     const [photo, setPhoto] = useState(product?.photo || '')
     const [clothingType, setClothingType] = useState(product?.clothing_type || '')
+    const [clothingTypes, setClothingTypes] = useState([])
     const [error, setError] = useState('')
+    const [loading, setLoading] = useState(false)
 
     useEffect(() => {
         getCategories('sale').then((data) => {
@@ -25,7 +28,42 @@ const ProductModal = ({ onClose, onSuccess, product }) => {
                 if (found) setSearch(found.name)
             }
         })
+        getClothingTypes().then(types => {
+            // Si el producto tiene un tipo que no está en la lista, se agrega para no perderlo al editar
+            setClothingTypes(product?.clothing_type && !types.includes(product.clothing_type)
+                ? [...types, product.clothing_type]
+                : types)
+        })
     }, [])
+
+    const handleAddSupplier = async () => {
+        const newName = search.trim()
+        if (!newName) return
+        try {
+            const created = await createCategory(newName, 'sale')
+            setSuppliers(prev => prev.some(s => s.id === created.id) ? prev : [...prev, created])
+            setSupplierId(created.id)
+            setSearch(created.name)
+            setOpen(false)
+            setError('')
+        } catch {
+            setError('No se pudo crear el proveedor. Intenta de nuevo.')
+        }
+    }
+
+    const handleClothingTypeChange = async (e) => {
+        const value = e.target.value
+        if (value !== NEW_CLOTHING_TYPE_OPTION) { setClothingType(value); return }
+        try {
+            const created = await promptAndCreateClothingType()
+            if (!created) return
+            setClothingTypes(prev => prev.includes(created) ? prev : [...prev, created])
+            setClothingType(created)
+            setError('')
+        } catch {
+            setError('No se pudo crear el tipo de prenda. Intenta de nuevo.')
+        }
+    }
 
     const formatCOP = (value) => {
         const num = value.replace(/\D/g, '')
@@ -38,11 +76,13 @@ const ProductModal = ({ onClose, onSuccess, product }) => {
         : null
 
     const handleSave = async () => {
+        if (loading) return
         if (!name || !reference || !supplierId || !salePrice || !costPrice || !clothingType) {
             setError('Debes completar nombre, referencia, proveedor, precios y tipo de prenda.')
             return
         }
         try {
+            setLoading(true)
             setError('')
             const data = {
                 name,
@@ -62,8 +102,10 @@ const ProductModal = ({ onClose, onSuccess, product }) => {
             }
             onSuccess()
             onClose()
-        } catch (e) {
+        } catch {
             setError('Ocurrió un error al guardar. Intenta de nuevo.')
+        } finally {
+            setLoading(false)
         }
     }
 
@@ -90,6 +132,12 @@ const ProductModal = ({ onClose, onSuccess, product }) => {
                                         {s.name}
                                     </li>
                                 ))}
+                            {search.trim() && !suppliers.some(s => s.name.toLowerCase() === search.trim().toLowerCase()) && (
+                                <li className="px-3 py-2 hover:bg-green-50 cursor-pointer text-green-700 font-semibold border-t"
+                                    onMouseDown={handleAddSupplier}>
+                                    + Agregar proveedor "{search.trim()}"
+                                </li>
+                            )}
                         </ul>
                     )}
                 </div>
@@ -120,20 +168,11 @@ const ProductModal = ({ onClose, onSuccess, product }) => {
                 <select
                     className="w-full border border-gray-300 rounded-lg p-2 mb-3 text-gray-700"
                     value={clothingType}
-                    onChange={(e) => setClothingType(e.target.value)}
+                    onChange={handleClothingTypeChange}
                 >
                     <option value="">Tipo de prenda *</option>
-                    <option value="Blusa">Blusa</option>
-                    <option value="Pantalón">Pantalón</option>
-                    <option value="Jeans">Jeans</option>
-                    <option value="Capri">Capri</option>
-                    <option value="Short">Short</option>
-                    <option value="Falda">Falda</option>
-                    <option value="Vestido">Vestido</option>
-                    <option value="Conjunto">Conjunto</option>
-                    <option value="Torero">Torero</option>
-                    <option value="Chaqueta">Chaqueta</option>
-                    <option value="Cinturón">Cinturón</option>
+                    {clothingTypes.map(t => <option key={t} value={t}>{t}</option>)}
+                    <option value={NEW_CLOTHING_TYPE_OPTION}>+ Agregar nuevo tipo…</option>
                 </select>
 
                 <input type="text" placeholder="Código de barras (opcional)"
@@ -152,7 +191,13 @@ const ProductModal = ({ onClose, onSuccess, product }) => {
 
                 <div className="flex gap-3">
                     <button className="bg-gray-500 text-white px-6 py-3 rounded-lg font-bold hover:bg-gray-600" onClick={onClose}>Cancelar</button>
-                    <button className="bg-blue-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-blue-700" onClick={handleSave}>Guardar</button>
+                    <button
+                        className={`px-6 py-3 rounded-lg font-bold text-white transition-opacity ${loading ? 'bg-blue-400 opacity-60 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'}`}
+                        onClick={handleSave}
+                        disabled={loading}
+                    >
+                        {loading ? 'Guardando...' : 'Guardar'}
+                    </button>
                 </div>
             </div>
         </div>
