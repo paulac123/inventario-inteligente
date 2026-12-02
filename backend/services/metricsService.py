@@ -8,6 +8,7 @@ from models.saleModels import Sale
 from models.productVariantsModels import ProductVariant
 from models.productModels import Product
 from models.categoryModels import Category
+from services.clothingTypeService import get_clothing_type_names
 
 KNOWN_TYPES = {
     'Blusa', 'Pantalón', 'Jeans', 'Capri', 'Short',
@@ -34,11 +35,11 @@ def _normalize(text: str) -> str:
 def _classify_by_amount(amount: float) -> str:
     return 'Blusa' if amount < 80000 else 'Pantalón'
 
-def _classify_description(description: Optional[str]) -> Optional[str]:
+def _classify_description(description: Optional[str], extra_types: Optional[set] = None) -> Optional[str]:
     if not description:
         return None
     # Coincidencia exacta primero (ventas nuevas almacenan el tipo directamente)
-    if description.strip() in KNOWN_TYPES:
+    if description.strip() in KNOWN_TYPES or (extra_types and description.strip() in extra_types):
         return description.strip()
     # Búsqueda por keyword para ventas viejas con texto libre
     normalized = _normalize(description)
@@ -95,10 +96,11 @@ def get_manual_sales_by_type(
         query = query.filter(Sale.date <= date_to)
 
     rows = query.all()
+    db_types = get_clothing_type_names(db)
 
     aggregated = {}
     for row in rows:
-        label = _classify_description(row.description)
+        label = _classify_description(row.description, db_types)
         if not label:
             label = _classify_by_amount(float(row.amount or 0))
         aggregated[label] = aggregated.get(label, 0) + int(row.quantity)

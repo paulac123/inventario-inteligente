@@ -16,6 +16,7 @@ const ExpenseModal = ({ onClose, onSuccess }) => {
     const [pmSearch, setPmSearch] = useState('')
     const [pmOpen, setPmOpen] = useState(false)
     const [error, setError] = useState('')
+    const [loading, setLoading] = useState(false)
     const [debts, setDebts] = useState([])
     const [debtId, setDebtId] = useState('')
 
@@ -32,17 +33,21 @@ const ExpenseModal = ({ onClose, onSuccess }) => {
     const parseCOP = (value) => parseFloat(value.replace(/\./g, '')) || 0
 
     const handleSave = async () => {
+        if (loading) return
         if (!categoryId || !paymentMethodId || !amount) {
             setError('Debes completar categoría, forma de pago y valor.')
             return
         }
         try {
+            setLoading(true)
             setError('')
             await createExpense({ amount: parseCOP(amount), description, category_id: categoryId, payment_method_id: paymentMethodId, debt_id: debtId ? parseInt(debtId) : null })
             onSuccess()
             onClose()
-        } catch (e) {
+        } catch {
             setError('Ocurrió un error al guardar. Intenta de nuevo.')
+        } finally {
+            setLoading(false)
         }
     }
 
@@ -111,7 +116,13 @@ const ExpenseModal = ({ onClose, onSuccess }) => {
                 )}
                 {error && <p className="text-red-500 text-sm mb-3">{error}</p>}
                 <button className="bg-gray-500 text-white px-6 py-3 rounded-lg font-bold hover:bg-gray-600" onClick={onClose}>Cancelar</button>
-                <button className="bg-red-500 text-white px-6 py-3 rounded-lg font-bold hover:bg-red-600" onClick={handleSave}>Guardar</button>
+                <button
+                    className={`px-6 py-3 rounded-lg font-bold text-white transition-opacity ${loading ? 'bg-red-300 opacity-60 cursor-not-allowed' : 'bg-red-500 hover:bg-red-600'}`}
+                    onClick={handleSave}
+                    disabled={loading}
+                >
+                    {loading ? 'Guardando...' : 'Guardar'}
+                </button>
             </div>
         </div>
     )

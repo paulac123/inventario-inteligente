@@ -21,12 +21,13 @@ const Debts = () => {
     const [totalAmount, setTotalAmount] = useState('')
     const [formError, setFormError] = useState('')
     const [successMsg, setSuccessMsg] = useState('')
-
+    const [formLoading, setFormLoading] = useState(false)
 
     const [payDebtId, setPayDebtId] = useState(null)
     const [payAmount, setPayAmount] = useState('')
     const [payNotes, setPayNotes] = useState('')
     const [payError, setPayError] = useState('')
+    const [payLoading, setPayLoading] = useState(false)
 
     const formatInput = (v) => {
         const num = v.replace(/\D/g, '')
@@ -48,22 +49,26 @@ const Debts = () => {
         if (!name.trim()) { setFormError('Ingresa el nombre.'); return }
         if (!totalAmount) { setFormError('Ingresa el monto total.'); return }
         try {
+            setFormLoading(true)
             await createDebt({ name: name.trim(), description: description.trim() || null, category: category || null, total_amount: parseInput(totalAmount) })
             setName(''); setDescription(''); setCategory(''); setTotalAmount('')
             setSuccessMsg('Deuda agregada')
             setTimeout(() => setSuccessMsg(''), 2000)
             load()
         } catch { setFormError('Error al guardar.') }
+        finally { setFormLoading(false) }
     }
 
     const handlePay = async () => {
         setPayError('')
         if (!payAmount) { setPayError('Ingresa el monto.'); return }
         try {
+            setPayLoading(true)
             await addDebtPayment(payDebtId, { amount: parseInput(payAmount), notes: payNotes.trim() || null })
             setPayDebtId(null); setPayAmount(''); setPayNotes('')
             load()
         } catch { setPayError('Error al registrar abono.') }
+        finally { setPayLoading(false) }
     }
 
     const handleDelete = async (id) => {
@@ -143,8 +148,9 @@ const Debts = () => {
                     </div>
                     <button
                         onClick={handleCreate}
-                        className="bg-orange-500 text-white px-5 py-2 rounded-lg font-bold hover:bg-orange-600 text-sm">
-                        Agregar
+                        disabled={formLoading}
+                        className={`px-5 py-2 rounded-lg font-bold text-white text-sm transition-opacity ${formLoading ? 'bg-orange-300 opacity-60 cursor-not-allowed' : 'bg-orange-500 hover:bg-orange-600'}`}>
+                        {formLoading ? 'Guardando...' : 'Agregar'}
                     </button>
                 </div>
                 {formError && <p className="text-red-500 text-xs mt-3">{formError}</p>}
@@ -229,8 +235,9 @@ const Debts = () => {
                                             </div>
                                             <button
                                                 onClick={handlePay}
-                                                className="bg-orange-500 text-white px-4 py-2 rounded-lg text-sm font-bold hover:bg-orange-600">
-                                                Confirmar
+                                                disabled={payLoading}
+                                                className={`px-4 py-2 rounded-lg text-sm font-bold text-white transition-opacity ${payLoading ? 'bg-orange-300 opacity-60 cursor-not-allowed' : 'bg-orange-500 hover:bg-orange-600'}`}>
+                                                {payLoading ? 'Guardando...' : 'Confirmar'}
                                             </button>
                                             <button
                                                 onClick={() => setPayDebtId(null)}

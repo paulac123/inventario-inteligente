@@ -20,6 +20,7 @@ from routes.salePayment import router as sale_payment_router
 from routes.auth import router as auth_router
 from routes.alerts import router as alerts_router
 from routes.debts import router as debts_router
+from routes.clothingType import router as clothing_type_router
 from middlewares.error_handler import http_exception_handler, general_exception_handler
 
 
@@ -54,6 +55,7 @@ app.include_router(sale_payment_router)
 app.include_router(auth_router)
 app.include_router(alerts_router)
 app.include_router(debts_router)
+app.include_router(clothing_type_router)
 
 
 @app.get("/test-db-connection", dependencies=[Depends(require_roles("admin"))])

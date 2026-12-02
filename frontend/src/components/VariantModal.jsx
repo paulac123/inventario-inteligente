@@ -8,13 +8,16 @@ const VariantModal = ({ productId, productName, variant, onClose, onSuccess }) =
     const [minStock, setMinStock] = useState(variant?.min_stock?.toString() || '')
     const [maxStock, setMaxStock] = useState(variant?.max_stock?.toString() || '')
     const [error, setError] = useState('')
+    const [loading, setLoading] = useState(false)
 
     const handleSave = async () => {
+        if (loading) return
         if (!size || !color || !quantity) {
             setError('Debes completar talla, color y cantidad.')
             return
         }
         try {
+            setLoading(true)
             setError('')
             const data = {
                 product_id: productId,
@@ -31,8 +34,10 @@ const VariantModal = ({ productId, productName, variant, onClose, onSuccess }) =
             }
             onSuccess()
             onClose()
-        } catch (e) {
+        } catch {
             setError('Ocurrió un error al guardar. Intenta de nuevo.')
+        } finally {
+            setLoading(false)
         }
     }
 
@@ -67,7 +72,13 @@ const VariantModal = ({ productId, productName, variant, onClose, onSuccess }) =
 
                 <div className="flex gap-3">
                     <button className="bg-gray-500 text-white px-6 py-3 rounded-lg font-bold hover:bg-gray-600" onClick={onClose}>Cancelar</button>
-                    <button className="bg-blue-600 text-white px-6 py-3 rounded-lg font-bold hover:bg-blue-700" onClick={handleSave}>Guardar</button>
+                    <button
+                        className={`px-6 py-3 rounded-lg font-bold text-white transition-opacity ${loading ? 'bg-blue-400 opacity-60 cursor-not-allowed' : 'bg-blue-600 hover:bg-blue-700'}`}
+                        onClick={handleSave}
+                        disabled={loading}
+                    >
+                        {loading ? 'Guardando...' : 'Guardar'}
+                    </button>
                 </div>
             </div>
         </div>

@@ -40,4 +40,5 @@ def create_tables():
     from models.userModels import User
     from models.alertModels import StockAlertConfig
     from models.debtModels import Debt, DebtPayment
+    from models.clothingTypeModels import ClothingType
     Base.metadata.create_all(engine)

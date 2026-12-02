@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import { getAllStatus, createAlertConfig, deleteAlertConfig } from '../services/alertService'
 
-const CLOTHING_TYPES = ['Blusa', 'Pantalón', 'Jeans', 'Capri', 'Short', 'Falda', 'Vestido', 'Conjunto', 'Torero', 'Chaqueta', 'Cinturón']
+import { getClothingTypes, DEFAULT_CLOTHING_TYPES } from '../services/clothingTypeService'
 
 const Alerts = () => {
     const [allStatus, setAllStatus] = useState([])
@@ -13,6 +13,8 @@ const Alerts = () => {
     const [minModels, setMinModels] = useState('')
     const [minUnits, setMinUnits] = useState('')
     const [formError, setFormError] = useState('')
+    const [formLoading, setFormLoading] = useState(false)
+    const [clothingTypes, setClothingTypes] = useState(DEFAULT_CLOTHING_TYPES)
 
     const load = async () => {
         setLoading(true)
@@ -21,7 +23,7 @@ const Alerts = () => {
         setLoading(false)
     }
 
-    useEffect(() => { load() }, [])
+    useEffect(() => { load(); getClothingTypes().then(setClothingTypes) }, [])
 
     const activeAlerts = allStatus.filter(s => s.is_alert)
 
@@ -34,6 +36,7 @@ const Alerts = () => {
         if (minUnits && parseInt(minUnits) <= 0) { setFormError('El mínimo de unidades debe ser mayor a 0.'); return }
 
         try {
+            setFormLoading(true)
             await createAlertConfig({
                 clothing_type: clothingType,
                 size: size.trim(),
@@ -49,6 +52,8 @@ const Alerts = () => {
             load()
         } catch {
             setFormError('Error al crear la regla.')
+        } finally {
+            setFormLoading(false)
         }
     }
 
@@ -119,7 +124,7 @@ const Alerts = () => {
                                 value={clothingType}
                                 onChange={(e) => setClothingType(e.target.value)}>
                                 <option value="">Seleccionar...</option>
-                                {CLOTHING_TYPES.map(t => <option key={t} value={t}>{t}</option>)}
+                                {clothingTypes.map(t => <option key={t} value={t}>{t}</option>)}
                             </select>
                         </div>
                         <div className="flex flex-col gap-1">
@@ -148,8 +153,9 @@ const Alerts = () => {
                         </div>
                         <button
                             onClick={handleCreate}
-                            className="bg-orange-500 text-white px-5 py-2 rounded-lg font-bold hover:bg-orange-600 text-sm">
-                            Agregar
+                            disabled={formLoading}
+                            className={`px-5 py-2 rounded-lg font-bold text-white text-sm transition-opacity ${formLoading ? 'bg-orange-300 opacity-60 cursor-not-allowed' : 'bg-orange-500 hover:bg-orange-600'}`}>
+                            {formLoading ? 'Guardando...' : 'Agregar'}
                         </button>
                     </div>
                     {formError && <p className="text-red-500 text-xs mt-3">{formError}</p>}

@@ -11,7 +11,7 @@ import {
     ResponsiveContainer, Cell
 } from 'recharts'
 
-const TYPES = ['Todas', 'Blusa', 'Pantalón', 'Jeans', 'Capri', 'Short', 'Falda', 'Vestido', 'Conjunto', 'Torero', 'Chaqueta', 'Cinturón']
+import { getClothingTypes, DEFAULT_CLOTHING_TYPES } from '../services/clothingTypeService'
 const COLORS = ['#f97316', '#fb923c', '#fdba74', '#fed7aa', '#ffedd5']
 
 const formatCOP = (v) => `$${Math.round(v).toLocaleString('es-CO')}`
@@ -115,6 +115,12 @@ const Metrics = () => {
     const [supplierData, setSupplierData] = useState([])
     const [groupBy, setGroupBy] = useState('day')
     const [timeData, setTimeData] = useState([])
+    const [clothingTypes, setClothingTypes] = useState(DEFAULT_CLOTHING_TYPES)
+    const TYPES = ['Todas', ...clothingTypes]
+
+    useEffect(() => {
+        getClothingTypes().then(setClothingTypes)
+    }, [])
 
     useEffect(() => {
         setLoading(true)

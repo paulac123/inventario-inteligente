@@ -5,6 +5,7 @@ import getPaymentMethods from '../services/paymentMethodService'
 import { getProducts } from '../services/productService'
 import { getVariantsByProduct } from '../services/productVariantsService'
 import { searchCustomers, createCustomer } from '../services/customerService'
+import { getClothingTypes, promptAndCreateClothingType, NEW_CLOTHING_TYPE_OPTION } from '../services/clothingTypeService'
 
 const SaleModal = ({ onClose, onSuccess }) => {
     const [categories, setCategories] = useState([])
@@ -13,6 +14,7 @@ const SaleModal = ({ onClose, onSuccess }) => {
     const [pmSearch, setPmSearch] = useState('')
     const [pmOpen, setPmOpen] = useState(false)
     const [error, setError] = useState('')
+    const [loading, setLoading] = useState(false)
 
     const [items, setItems] = useState([])
     const [products, setProducts] = useState([])
@@ -41,6 +43,7 @@ const SaleModal = ({ onClose, onSuccess }) => {
     const [manualSupplierName, setManualSupplierName] = useState('')
     const [manualCategoryId, setManualCategoryId] = useState(null)
     const [manualClothingType, setManualClothingType] = useState('')
+    const [clothingTypes, setClothingTypes] = useState([])
     const [manualPrice, setManualPrice] = useState('')
     const [manualQty, setManualQty] = useState('')
     const [manualSize, setManualSize] = useState('')
@@ -49,7 +52,22 @@ const SaleModal = ({ onClose, onSuccess }) => {
         getCategories('sale').then(setCategories)
         getPaymentMethods().then(setPaymentMethods)
         getProducts().then(setProducts)
+        getClothingTypes().then(setClothingTypes)
     }, [])
+
+    const handleManualClothingTypeChange = async (e) => {
+        const value = e.target.value
+        if (value !== NEW_CLOTHING_TYPE_OPTION) { setManualClothingType(value); return }
+        try {
+            const created = await promptAndCreateClothingType()
+            if (!created) return
+            setClothingTypes(prev => prev.includes(created) ? prev : [...prev, created])
+            setManualClothingType(created)
+            setError('')
+        } catch {
+            setError('No se pudo crear el tipo de prenda. Intenta de nuevo.')
+        }
+    }
 
     useEffect(() => {
         if (customerSearch.length < 2) { setCustomerResults([]); return }
@@ -130,11 +148,13 @@ const SaleModal = ({ onClose, onSuccess }) => {
     const total = subtotal - discountAmt
 
     const handleSave = async () => {
+        if (loading) return
         if (items.length === 0) { setError('Agrega al menos un producto.'); return }
         if (!isCredit && total > 0 && parseCOP(recibido) < total) { setError('El valor recibido no cubre el total.'); return }
         if (!paymentMethodId) { setError('Debes seleccionar una forma de pago.'); return }
         if (isCredit && !customerName.trim()) { setError('Ingresa el nombre del cliente para el separado.'); return }
         try {
+            setLoading(true)
             setError('')
             let resolvedCustomerId = customerId
             if (isCredit && !customerId && customerName.trim()) {
@@ -159,8 +179,10 @@ const SaleModal = ({ onClose, onSuccess }) => {
             })
             onSuccess()
             onClose()
-        } catch (e) {
+        } catch {
             setError('Ocurrió un error al guardar. Intenta de nuevo.')
+        } finally {
+            setLoading(false)
         }
     }
 
@@ -225,20 +247,11 @@ const SaleModal = ({ onClose, onSuccess }) => {
                     <select
                         className={`flex-1 border rounded-lg p-2 text-sm text-gray-700 ${manualClothingType ? 'border-gray-300' : 'border-orange-300'}`}
                         value={manualClothingType}
-                        onChange={(e) => setManualClothingType(e.target.value)}
+                        onChange={handleManualClothingTypeChange}
                     >
                         <option value="">Tipo de prenda *</option>
-                        <option value="Blusa">Blusa</option>
-                        <option value="Pantalón">Pantalón</option>
-                        <option value="Jeans">Jeans</option>
-                        <option value="Capri">Capri</option>
-                        <option value="Short">Short</option>
-                        <option value="Falda">Falda</option>
-                        <option value="Vestido">Vestido</option>
-                        <option value="Conjunto">Conjunto</option>
-                        <option value="Torero">Torero</option>
-                        <option value="Chaqueta">Chaqueta</option>
-                        <option value="Cinturón">Cinturón</option>
+                        {clothingTypes.map(t => <option key={t} value={t}>{t}</option>)}
+                        <option value={NEW_CLOTHING_TYPE_OPTION}>+ Agregar nuevo tipo…</option>
                     </select>
                 </div>
                 <div className="flex gap-2 mb-3">
@@ -439,9 +452,11 @@ const SaleModal = ({ onClose, onSuccess }) => {
                 <div className="flex gap-3">
                     <button className="bg-gray-500 text-white px-6 py-3 rounded-lg font-bold hover:bg-gray-600" onClick={onClose}>Cancelar</button>
                     <button
-                        className={`flex-1 text-white px-6 py-3 rounded-lg font-bold ${isCredit ? 'bg-orange-500 hover:bg-orange-600' : 'bg-green-600 hover:bg-green-700'}`}
-                        onClick={handleSave}>
-                        {isCredit ? 'Registrar separado' : 'Confirmar venta'}
+                        className={`flex-1 text-white px-6 py-3 rounded-lg font-bold transition-opacity ${loading ? 'opacity-60 cursor-not-allowed ' + (isCredit ? 'bg-orange-400' : 'bg-green-500') : isCredit ? 'bg-orange-500 hover:bg-orange-600' : 'bg-green-600 hover:bg-green-700'}`}
+                        onClick={handleSave}
+                        disabled={loading}
+                    >
+                        {loading ? 'Guardando...' : isCredit ? 'Registrar separado' : 'Confirmar venta'}
                     </button>
                 </div>
             </div>

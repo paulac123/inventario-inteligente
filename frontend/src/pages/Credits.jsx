@@ -9,19 +9,24 @@ const PaymentModal = ({ sale, paymentMethods, onClose, onSuccess }) => {
     const [pmOpen, setPmOpen] = useState(false)
     const [notes, setNotes] = useState('')
     const [error, setError] = useState('')
+    const [loading, setLoading] = useState(false)
 
     const formatCOP = (v) => v.replace(/\D/g, '').replace(/\B(?=(\d{3})+(?!\d))/g, '.')
     const parseCOP = (v) => parseFloat(v.replace(/\./g, '')) || 0
 
     const handleSave = async () => {
+        if (loading) return
         if (!amount || parseCOP(amount) <= 0) { setError('Ingresa un monto válido.'); return }
         if (!pmId) { setError('Selecciona la forma de pago.'); return }
         try {
+            setLoading(true)
             await addPayment(sale.id, { amount: parseCOP(amount), payment_method_id: pmId, notes })
             onSuccess()
             onClose()
         } catch {
             setError('Error al registrar el abono.')
+        } finally {
+            setLoading(false)
         }
     }
 
@@ -60,7 +65,13 @@ const PaymentModal = ({ sale, paymentMethods, onClose, onSuccess }) => {
                 {error && <p className="text-red-500 text-sm mb-2">{error}</p>}
                 <div className="flex gap-3">
                     <button className="bg-gray-400 text-white px-4 py-2 rounded-lg font-bold hover:bg-gray-500" onClick={onClose}>Cancelar</button>
-                    <button className="flex-1 bg-orange-500 text-white py-2 rounded-lg font-bold hover:bg-orange-600" onClick={handleSave}>Confirmar abono</button>
+                    <button
+                        className={`flex-1 py-2 rounded-lg font-bold text-white transition-opacity ${loading ? 'bg-orange-300 opacity-60 cursor-not-allowed' : 'bg-orange-500 hover:bg-orange-600'}`}
+                        onClick={handleSave}
+                        disabled={loading}
+                    >
+                        {loading ? 'Guardando...' : 'Confirmar abono'}
+                    </button>
                 </div>
             </div>
         </div>
