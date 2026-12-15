@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from models.debtModels import Debt, DebtPayment
+from models.expenseModels import Expense
 from schemas.debtSchema import DebtCreate, DebtPaymentCreate
 from datetime import datetime, timezone
 
@@ -43,12 +44,31 @@ def add_payment(db: Session, debt_id: int, data: DebtPaymentCreate, expense_id: 
     debt = db.query(Debt).filter(Debt.id == debt_id).first()
     if not debt:
         return None
+
+    now = datetime.now(timezone.utc)
+
+    # Si el abono viene desde Deudas (no desde Nuevo Gasto), crear también el gasto
+    if expense_id is None:
+        description = f"Abono deuda: {debt.name}"
+        if data.notes:
+            description = f"{description} - {data.notes}"
+        new_expense = Expense(
+            amount=data.amount,
+            description=description,
+            date=now,
+            category_id=data.category_id,
+            payment_method_id=data.payment_method_id,
+        )
+        db.add(new_expense)
+        db.flush()
+        expense_id = new_expense.id
+
     payment = DebtPayment(
         debt_id=debt_id,
         amount=data.amount,
         notes=data.notes,
         expense_id=expense_id,
-        date=datetime.now(timezone.utc)
+        date=now
     )
     db.add(payment)
     db.flush()

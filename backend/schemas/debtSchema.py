@@ -14,6 +14,8 @@ class DebtPaymentCreate(BaseModel):
     debt_id: Optional[int] = None
     amount: float
     notes: Optional[str] = None
+    payment_method_id: Optional[int] = None
+    category_id: Optional[int] = None
 
 
 class DebtPaymentResponse(BaseModel):

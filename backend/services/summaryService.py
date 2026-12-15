@@ -3,6 +3,7 @@ from sqlalchemy import func
 from models.saleModels import Sale
 from models.salePaymentModels import SalePayment
 from models.expenseModels import Expense
+from models.debtModels import DebtPayment
 from models.paymentMethodModels import PaymentMethod
 from datetime import datetime
 
@@ -20,10 +21,20 @@ def get_summary(db: Session, date_from: datetime, date_to: datetime):
 
     total_sales = float(regular_sales) + float(credit_payments)
 
-    total_expenses = db.query(func.sum(Expense.amount))\
+    regular_expenses = db.query(func.sum(Expense.amount))\
         .filter(Expense.date >= date_from, Expense.date <= date_to)\
         .scalar() or 0
-    total_expenses = float(total_expenses)
+
+    # Abonos manuales a deudas sin gasto asociado (evita duplicar los que ya tienen expense_id)
+    manual_debt_payments = db.query(func.sum(DebtPayment.amount))\
+        .filter(
+            DebtPayment.date >= date_from,
+            DebtPayment.date <= date_to,
+            DebtPayment.expense_id == None
+        )\
+        .scalar() or 0
+
+    total_expenses = float(regular_expenses) + float(manual_debt_payments)
 
     # Desglose por forma de pago
     regular_by_pm = db.query(
