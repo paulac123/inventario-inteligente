@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import { getDebts, createDebt, addDebtPayment, deleteDebt } from '../services/debtService'
+import getCategories from '../services/categoryService'
+import getPaymentMethods from '../services/paymentMethodService'
 
 const formatCOP = (v) => `$${Math.round(v).toLocaleString('es-CO')}`
 
@@ -26,6 +28,10 @@ const Debts = () => {
     const [payDebtId, setPayDebtId] = useState(null)
     const [payAmount, setPayAmount] = useState('')
     const [payNotes, setPayNotes] = useState('')
+    const [payPaymentMethodId, setPayPaymentMethodId] = useState('')
+    const [payCategoryId, setPayCategoryId] = useState('')
+    const [paymentMethods, setPaymentMethods] = useState([])
+    const [expenseCategories, setExpenseCategories] = useState([])
     const [payError, setPayError] = useState('')
     const [payLoading, setPayLoading] = useState(false)
 
@@ -42,7 +48,11 @@ const Debts = () => {
         setLoading(false)
     }
 
-    useEffect(() => { load() }, [])
+    useEffect(() => {
+        load()
+        getPaymentMethods().then(setPaymentMethods).catch(() => {})
+        getCategories('expense').then(setExpenseCategories).catch(() => {})
+    }, [])
 
     const handleCreate = async () => {
         setFormError('')
@@ -62,10 +72,17 @@ const Debts = () => {
     const handlePay = async () => {
         setPayError('')
         if (!payAmount) { setPayError('Ingresa el monto.'); return }
+        if (!payPaymentMethodId) { setPayError('Selecciona la forma de pago.'); return }
+        if (!payCategoryId) { setPayError('Selecciona la categoría de gasto.'); return }
         try {
             setPayLoading(true)
-            await addDebtPayment(payDebtId, { amount: parseInput(payAmount), notes: payNotes.trim() || null })
-            setPayDebtId(null); setPayAmount(''); setPayNotes('')
+            await addDebtPayment(payDebtId, {
+                amount: parseInput(payAmount),
+                notes: payNotes.trim() || null,
+                payment_method_id: parseInt(payPaymentMethodId),
+                category_id: parseInt(payCategoryId),
+            })
+            setPayDebtId(null); setPayAmount(''); setPayNotes(''); setPayPaymentMethodId(''); setPayCategoryId('')
             load()
         } catch { setPayError('Error al registrar abono.') }
         finally { setPayLoading(false) }
@@ -194,7 +211,17 @@ const Debts = () => {
                                     <div className="flex gap-2 shrink-0">
                                         {!done && (
                                             <button
-                                                onClick={() => { setPayDebtId(debt.id); setPayAmount(''); setPayNotes(''); setPayError('') }}
+                                                onClick={() => {
+                                                    const matchedCat = debt.category
+                                                        ? expenseCategories.find(c => c.name.toLowerCase() === debt.category.toLowerCase())
+                                                        : null
+                                                    setPayDebtId(debt.id)
+                                                    setPayAmount('')
+                                                    setPayNotes('')
+                                                    setPayPaymentMethodId('')
+                                                    setPayCategoryId(matchedCat ? String(matchedCat.id) : '')
+                                                    setPayError('')
+                                                }}
                                                 className="text-sm text-orange-500 font-medium hover:text-orange-700 border border-orange-200 rounded-lg px-3 py-1">
                                                 Abonar
                                             </button>
@@ -224,6 +251,26 @@ const Debts = () => {
                                                     className="border border-gray-300 rounded-lg p-2 text-sm w-32"
                                                     value={payAmount}
                                                     onChange={(e) => setPayAmount(formatInput(e.target.value))} />
+                                            </div>
+                                            <div className="flex flex-col gap-1">
+                                                <label className="text-xs text-gray-500">Forma de pago *</label>
+                                                <select
+                                                    className="border border-gray-300 rounded-lg p-2 text-sm w-36 bg-white"
+                                                    value={payPaymentMethodId}
+                                                    onChange={(e) => setPayPaymentMethodId(e.target.value)}>
+                                                    <option value="">Seleccionar...</option>
+                                                    {paymentMethods.map(pm => <option key={pm.id} value={pm.id}>{pm.name}</option>)}
+                                                </select>
+                                            </div>
+                                            <div className="flex flex-col gap-1">
+                                                <label className="text-xs text-gray-500">Categoría *</label>
+                                                <select
+                                                    className="border border-gray-300 rounded-lg p-2 text-sm w-36 bg-white"
+                                                    value={payCategoryId}
+                                                    onChange={(e) => setPayCategoryId(e.target.value)}>
+                                                    <option value="">Seleccionar...</option>
+                                                    {expenseCategories.map(cat => <option key={cat.id} value={cat.id}>{cat.name}</option>)}
+                                                </select>
                                             </div>
                                             <div className="flex flex-col gap-1">
                                                 <label className="text-xs text-gray-500">Nota</label>
